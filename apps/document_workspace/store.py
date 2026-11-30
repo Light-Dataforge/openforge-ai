@@ -319,6 +319,89 @@ class Store:
                 "notes": [dict(row) for row in notes],
             }
 
+    def project_overview(self, project_id: str) -> dict[str, Any]:
+        with self._db() as db:
+            project = dict(self._required(db, "projects", project_id))
+            docs = db.execute(
+                f"SELECT {DOC_COLUMNS} FROM documents WHERE project_id=? "
+                "ORDER BY created_at DESC,id",
+                (project_id,),
+            ).fetchall()
+            documents = [
+                dict(self._document(row), **self._organization(db, row["id"]))
+                for row in docs
+            ]
+            active = [doc for doc in documents if not doc["archived"]]
+            counts = {}
+            for key, table in (
+                ("notes", "notes"),
+                ("conversations", "conversations"),
+                ("tables", "evidence_tables"),
+                ("reports", "research_reports"),
+            ):
+                counts[key] = db.execute(
+                    f"SELECT count(*) FROM {table} WHERE project_id=?", (project_id,)
+                ).fetchone()[0]
+            notes = db.execute(
+                "SELECT n.id,substr(n.text,1,240) text,n.document_id,n.page,"
+                "n.created_at,d.name document_name FROM notes n LEFT JOIN documents d "
+                "ON d.id=n.document_id WHERE n.project_id=? "
+                "ORDER BY n.created_at DESC,n.id LIMIT 4",
+                (project_id,),
+            ).fetchall()
+            reports = db.execute(
+                "SELECT id,title,updated_at FROM research_reports WHERE project_id=? "
+                "ORDER BY updated_at DESC,id LIMIT 4",
+                (project_id,),
+            ).fetchall()
+            tables = db.execute(
+                "SELECT id,title,updated_at FROM evidence_tables WHERE project_id=? "
+                "ORDER BY updated_at DESC,id LIMIT 4",
+                (project_id,),
+            ).fetchall()
+            return {
+                "project": project,
+                "counts": dict(
+                    counts,
+                    documents=len(documents),
+                    active_documents=len(active),
+                    archived_documents=len(documents) - len(active),
+                    favorites=sum(doc["starred"] for doc in documents),
+                ),
+                "uploaded_bytes": sum(doc["bytes"] for doc in documents),
+                "recent_documents": active[:4],
+                "recent_notes": [dict(row) for row in notes],
+                "recent_reports": [dict(row) for row in reports],
+                "recent_tables": [dict(row) for row in tables],
+            }
+
+    def update_project(
+        self,
+        project_id: str,
+        name: Any,
+        description: Any,
+        expected_name: Any,
+        expected_description: Any,
+    ) -> dict[str, Any]:
+        name = _text(name, "Project name", 100)
+        description = _text(description, "Description", 2000, empty=True)
+        if not isinstance(expected_name, str) or not isinstance(
+            expected_description, str
+        ):
+            raise ValueError("Reopen project settings before saving.")
+        with self._db() as db:
+            self._required(db, "projects", project_id)
+            changed = db.execute(
+                "UPDATE projects SET name=?,description=? WHERE id=? "
+                "AND name=? AND description=?",
+                (name, description, project_id, expected_name, expected_description),
+            ).rowcount
+            if changed != 1:
+                raise ValueError(
+                    "Project details changed elsewhere. Reopen settings before saving."
+                )
+            return dict(self._required(db, "projects", project_id))
+
     def get_document(self, document_id: str) -> dict[str, Any]:
         with self._db() as db:
             row = self._required(db, "documents", document_id)

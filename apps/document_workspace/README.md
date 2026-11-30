@@ -216,3 +216,20 @@ API document-scope retrieval is still permitted for historical inspection. Use
 **View → Archived documents → Manage document**, uncheck Archive, and save to
 restore a source. Archiving does not delete data or reclaim quota. Stale metadata
 edits are rejected so another tab cannot silently overwrite a rename or archive.
+
+## Project overview
+
+Projects now open on **Overview**, which explains the collect → investigate →
+compare → report workflow and links to each tool. Its cards show actual active
+source, note, evidence-table, and report counts. Recent active documents open in
+the reader; recent findings and deliverables link to their corresponding views.
+Archived counts, favorite counts, and uploaded-file bytes remain visible without
+invented activity or quality scores. Recent notes are limited to four 240-character
+previews; reports and tables show at most four recent records each.
+
+The next-step card uses simple saved-record rules (for example, no active sources
+suggests uploading/restoring; notes without a report suggests creating a report).
+It is guidance, not a model assessment of research quality. All overview data is
+scoped to the selected project. **Edit project** changes its name and research
+purpose while preserving all documents and research records. Conflicting edits
+from another tab require reopening settings. No model or paid service is needed.

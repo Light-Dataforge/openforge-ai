@@ -66,6 +66,26 @@ class DocumentAPITests(unittest.TestCase):
         self.assertEqual(status, 201, value)
         return value["document"], raw
 
+    def test_project_overview_and_conflict_checked_settings(self):
+        self.upload()
+        base = f"/api/projects/{self.project['id']}"
+        status, data = self.request("GET", base + "/overview")
+        self.assertEqual(status, 200)
+        self.assertEqual(data["counts"]["active_documents"], 1)
+        self.assertEqual(data["counts"]["notes"], 0)
+        settings = {
+            "name": "Policy research",
+            "description": "Compare eligibility.",
+            "expected_name": self.project["name"],
+            "expected_description": "",
+        }
+        self.assertEqual(self.request("POST", base + "/settings", settings)[0], 200)
+        self.assertEqual(self.request("POST", base + "/settings", settings)[0], 400)
+        self.assertEqual(
+            self.request("GET", base + "/overview")[1]["project"]["name"],
+            "Policy research",
+        )
+
     def test_document_organization_archive_search_and_restore(self):
         doc, _ = self.upload()
         path = f"/api/projects/{self.project['id']}/documents/{doc['id']}/organize"

@@ -215,6 +215,8 @@ class Handler(BaseHTTPRequestHandler):
             )
         elif match := re.fullmatch(r"/api/projects/([^/]+)/tables/([^/]+)", path):
             self._json({"table": evidence.get_table(store, match[1], match[2])})
+        elif match := re.fullmatch(r"/api/projects/([^/]+)/overview", path):
+            self._json(store.project_overview(match[1]))
         elif match := re.fullmatch(r"/api/projects/([^/]+)/reports/candidates", path):
             self._json({"candidates": research.candidates(store, match[1])})
         elif match := re.fullmatch(
@@ -342,6 +344,19 @@ class Handler(BaseHTTPRequestHandler):
                     )
                 },
                 201,
+            )
+        elif match := re.fullmatch(r"/api/projects/([^/]+)/settings", path):
+            data = self._data()
+            self._json(
+                {
+                    "project": store.update_project(
+                        match[1],
+                        data.get("name"),
+                        data.get("description"),
+                        data.get("expected_name"),
+                        data.get("expected_description"),
+                    )
+                }
             )
         elif match := re.fullmatch(r"/api/projects/([^/]+)/documents", path):
             if self.headers.get("Content-Type", "").split(";")[0] not in {

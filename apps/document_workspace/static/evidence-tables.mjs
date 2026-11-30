@@ -87,7 +87,7 @@ export function evidenceTables({api, esc, uid, openCitation, isActive}) {
     root.querySelectorAll('[data-source]').forEach(button=>button.addEventListener('click',()=>{const [cell,source]=button.dataset.source.split(':').map(Number);openCitation(active.cells[cell].sources[source]);}));
     root.querySelectorAll('[data-cell]').forEach(button=>button.addEventListener('click',()=>editCell(active.cells[Number(button.dataset.cell)])));
   }
-  return {mount(element,id,docs){
+  return {open,mount(element,id,docs){
     root=element;documents=docs;
     if(projectId!==id){projectId=id;tables=[];active=null;editing=false;error='';busy=false;loading=false;load();}
     else render();
