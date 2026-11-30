@@ -58,9 +58,9 @@ def create_table(
     if len(set(question.casefold() for question in columns)) != len(columns):
         raise ValueError("Each research question must be different.")
     detail = store.project_detail(project_id)
-    by_id = {doc["id"]: doc for doc in detail["documents"]}
+    by_id = {doc["id"]: doc for doc in detail["documents"] if not doc.get("archived")}
     if any(identifier not in by_id for identifier in document_ids):
-        raise ValueError("Every document must belong to this project.")
+        raise ValueError("Every selected document must be active in this project.")
     documents = [
         {key: by_id[identifier][key] for key in ("id", "name", "pages")}
         for identifier in document_ids

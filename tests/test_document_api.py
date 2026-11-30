@@ -66,6 +66,37 @@ class DocumentAPITests(unittest.TestCase):
         self.assertEqual(status, 201, value)
         return value["document"], raw
 
+    def test_document_organization_archive_search_and_restore(self):
+        doc, _ = self.upload()
+        path = f"/api/projects/{self.project['id']}/documents/{doc['id']}/organize"
+        values = {
+            "name": "Reviewed policy.pdf",
+            "tags": ["reviewed"],
+            "starred": True,
+            "archived": True,
+            "revision": 0,
+        }
+        status, result = self.request("POST", path, values)
+        self.assertEqual(status, 200, result)
+        self.assertTrue(result["document"]["archived"])
+        self.assertEqual(
+            self.request("GET", f"/api/projects/{self.project['id']}/search?q=refunds")[
+                1
+            ]["results"],
+            [],
+        )
+        self.assertEqual(
+            self.request("GET", f"/api/documents/{doc['id']}/pages?page=2")[0], 200
+        )
+        self.assertEqual(self.request("POST", path, values)[0], 400)
+        values.update(archived=False, revision=1)
+        self.assertEqual(self.request("POST", path, values)[0], 200)
+        self.assertTrue(
+            self.request("GET", f"/api/projects/{self.project['id']}/search?q=refunds")[
+                1
+            ]["results"]
+        )
+
     def test_research_report_curate_save_and_export(self):
         doc, _ = self.upload()
         note = self.app.store.add_note(

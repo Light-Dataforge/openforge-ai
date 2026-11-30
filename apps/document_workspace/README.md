@@ -194,3 +194,25 @@ verify edited claims. Report text is limited to 12,000 characters, with at most
 numbers, retrieved passages, and the original review labels. HTML export escapes
 all user content and uses no scripts or remote assets. No model or paid service
 is required for this workflow.
+
+## Organize the document library
+
+Use **Manage document** on a library card to rename the file, add up to eight
+30-character tags, mark a favorite, or archive/restore it. Renaming must keep its
+file extension. Original bytes, document identity, and page/section citations do
+not change. Previously saved conversations, tables, and reports retain their
+snapshot filenames; live source searches and linked-note labels use the new name.
+
+The library can search filenames and tags, filter by format, tag, favorites, or
+archive state, and sort by name, date, or favorites. These filters organize library
+cards; they do not scope source search or chat. Metadata persists locally while
+filter selections reset after a page reload.
+
+Archived documents are hidden from the default active library and excluded from
+automatic project keyword search, semantic candidates, summaries, chat scope
+choices, new comparisons, and new evidence-table selections. Saved citations,
+notes, tables, reports, original downloads, and readers remain available. Explicit
+API document-scope retrieval is still permitted for historical inspection. Use
+**View → Archived documents → Manage document**, uncheck Archive, and save to
+restore a source. Archiving does not delete data or reclaim quota. Stale metadata
+edits are rejected so another tab cannot silently overwrite a rename or archive.

@@ -86,6 +86,10 @@ class Store:
                     conversations(id),role TEXT NOT NULL,
                     content TEXT NOT NULL,citations TEXT NOT NULL,mode
                     TEXT,created_at TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS document_organization (
+                    document_id TEXT PRIMARY KEY REFERENCES documents(id),
+                    tags TEXT NOT NULL,starred INTEGER NOT NULL,
+                    archived INTEGER NOT NULL,revision INTEGER NOT NULL);
                 CREATE TABLE IF NOT EXISTS research_reports (
                     id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES
                     projects(id),title TEXT NOT NULL,updated_at TEXT NOT NULL,
@@ -164,6 +168,101 @@ class Store:
             },
         )
 
+    @staticmethod
+    def _organization(db: sqlite3.Connection, document_id: str) -> dict[str, Any]:
+        row = db.execute(
+            "SELECT tags,starred,archived,revision FROM document_organization "
+            "WHERE document_id=?",
+            (document_id,),
+        ).fetchone()
+        return (
+            {
+                "tags": json.loads(row["tags"]),
+                "starred": bool(row["starred"]),
+                "archived": bool(row["archived"]),
+                "organization_revision": row["revision"],
+            }
+            if row
+            else {
+                "tags": [],
+                "starred": False,
+                "archived": False,
+                "organization_revision": 0,
+            }
+        )
+
+    def organize_document(
+        self,
+        project_id: str,
+        document_id: str,
+        name: Any,
+        tags: Any,
+        starred: Any,
+        archived: Any,
+        revision: Any,
+    ) -> dict[str, Any]:
+        name = _text(name, "Document name", 180)
+        if (
+            "/" in name
+            or "\\" in name
+            or any(ord(char) < 32 or ord(char) == 127 for char in name)
+        ):
+            raise ValueError(
+                "Use a filename without directory components or control characters."
+            )
+        if (
+            not isinstance(tags, list)
+            or len(tags) > 8
+            or any(not isinstance(tag, str) for tag in tags)
+        ):
+            raise ValueError("Use up to eight tags, each at most 30 characters.")
+        cleaned = list(
+            {
+                " ".join(_text(tag, "Tag", 30).split()).casefold(): " ".join(
+                    tag.strip().split()
+                )
+                for tag in tags
+            }.values()
+        )
+        if (
+            type(starred) is not bool
+            or type(archived) is not bool
+            or type(revision) is not int
+        ):
+            raise ValueError("Invalid document settings or revision.")
+        with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            doc = self._required(db, "documents", document_id)
+            if doc["project_id"] != project_id:
+                raise ValueError("Document is not in this project.")
+            if Path(name).suffix.lower() != Path(doc["name"]).suffix.lower():
+                raise ValueError(
+                    "Keep the original file extension when renaming a document."
+                )
+            previous = self._organization(db, document_id)
+            if previous["organization_revision"] != revision:
+                raise ValueError(
+                    "This document changed elsewhere. "
+                    "Reopen its settings before saving."
+                )
+            db.execute("UPDATE documents SET name=? WHERE id=?", (name, document_id))
+            db.execute(
+                "INSERT INTO document_organization VALUES (?,?,?,?,?) "
+                "ON CONFLICT(document_id) DO UPDATE SET tags=excluded.tags,"
+                "starred=excluded.starred,archived=excluded.archived,revision=excluded.revision",
+                (
+                    document_id,
+                    json.dumps(cleaned),
+                    int(starred),
+                    int(archived),
+                    revision + 1,
+                ),
+            )
+            return dict(
+                self._document(self._required(db, "documents", document_id)),
+                **self._organization(db, document_id),
+            )
+
     def create_project(self, name: str, description: str = "") -> dict[str, Any]:
         record = {
             "id": _id(),
@@ -212,7 +311,10 @@ class Store:
             )
             return {
                 "project": project,
-                "documents": [self._document(row) for row in docs],
+                "documents": [
+                    dict(self._document(row), **self._organization(db, row["id"]))
+                    for row in docs
+                ],
                 "conversations": [dict(row) for row in conversations],
                 "notes": [dict(row) for row in notes],
             }
@@ -223,7 +325,11 @@ class Store:
             raw = db.execute(
                 "SELECT raw FROM documents WHERE id=?", (document_id,)
             ).fetchone()[0]
-            return dict(self._document(row), raw=bytes(raw))
+            return dict(
+                self._document(row),
+                raw=bytes(raw),
+                **self._organization(db, document_id),
+            )
 
     def get_page(self, document_id: str, page: int) -> dict[str, Any]:
         if type(page) is not int or page < 1:
@@ -354,7 +460,12 @@ class Store:
             tokens = list(
                 dict.fromkeys(word for group in groups for word in sorted(group))
             )
-            scope = "d.project_id=?" + (" AND d.id=?" if document_id else "")
+            scope = "d.project_id=?" + (
+                " AND d.id=?"
+                if document_id
+                else " AND NOT EXISTS (SELECT 1 FROM document_organization o "
+                "WHERE o.document_id=d.id AND o.archived=1)"
+            )
             parameters: list[Any] = [project_id] + (
                 [document_id] if document_id else []
             )
@@ -575,7 +686,12 @@ class Store:
                 doc = self._required(db, "documents", document_id)
                 if doc["project_id"] != project_id:
                     raise ValueError("Document is not in this project.")
-            scope = "d.project_id=?" + (" AND d.id=?" if document_id else "")
+            scope = "d.project_id=?" + (
+                " AND d.id=?"
+                if document_id
+                else " AND NOT EXISTS (SELECT 1 FROM document_organization o "
+                "WHERE o.document_id=d.id AND o.archived=1)"
+            )
             values = [project_id] + ([document_id] if document_id else [])
             rows = db.execute(
                 f"""SELECT c.id chunk_id,c.document_id,d.name document_name,

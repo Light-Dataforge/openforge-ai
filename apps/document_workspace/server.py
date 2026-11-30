@@ -365,6 +365,23 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"document": store.add_document(match[1], name, raw)}, 201)
             finally:
                 self.server.upload_lock.release()
+        elif match := re.fullmatch(
+            r"/api/projects/([^/]+)/documents/([^/]+)/organize", path
+        ):
+            data = self._data()
+            self._json(
+                {
+                    "document": store.organize_document(
+                        match[1],
+                        match[2],
+                        data.get("name"),
+                        data.get("tags"),
+                        data.get("starred"),
+                        data.get("archived"),
+                        data.get("revision"),
+                    )
+                }
+            )
         elif match := re.fullmatch(r"/api/projects/([^/]+)/conversations", path):
             data = self._data()
             self._json(
